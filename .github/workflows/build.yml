@@ -11,7 +11,7 @@ jobs:
           mkdir -p build
           clang++ -std=c++17 -O3 Core/Core.cpp Tests/Core.cpp -o build/test
           build/test
-          ./package.sh
+          ./macOS/package.sh
       - uses: actions/upload-artifact@v4
         with:
           name: macOS-arm64

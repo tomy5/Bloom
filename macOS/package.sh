@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
-cd "$(dirname "$0")"
-./build.sh
+cd "$(dirname "$0")/.."
+./macOS/build.sh
 app=build/Bloom.app
 if [ -n "${DEVELOPER_ID:-}" ]; then
   codesign --force --timestamp --options runtime --sign "$DEVELOPER_ID" "$app"
