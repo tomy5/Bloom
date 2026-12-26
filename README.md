@@ -21,6 +21,8 @@
 
 2枚の静止画は Bloom の Metal 描画をそのまま保存したものです。クリックすると原寸で見られます。
 
+**[ニュートン・フラクタルの4K壁紙を開く](docs/wallpapers/Bloom-Newton-4K.png)**（3840 × 2160 · PNG · 約5 MB）
+
 <a id="start"></a>
 ## はじめる
 
