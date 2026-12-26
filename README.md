@@ -4,7 +4,10 @@
   <p><a href="#gallery">ギャラリー</a>　·　<a href="#start">はじめる</a>　·　<a href="#controls">使い方</a>　·　<a href="docs/Design.md">描画の仕組み</a></p>
 </div>
 
-![深い藍と青緑の枝が、金色と珊瑚色の光を縁取るマンデルブロ集合](docs/screenshots/bloom.png)
+<p align="center">
+  <a href="docs/screenshots/bloom.gif"><img src="docs/screenshots/bloom.gif" alt="マンデルブロ集合の枝を拡大し、ニュートン・フラクタルの3色の境界がゆっくり動く様子へ切り替わる" width="680"></a><br>
+  <sub>実際の描画を4倍速で再生 · 10秒ループ · <a href="docs/screenshots/bloom.png">静止画を見る</a></sub>
+</p>
 
 デスクトップに戻るたび、少し先の景色が見えます。Bloom は複素数の計算を繰り返し、アイコンの後ろにフラクタルをリアルタイムで描きます。映像素材もネット接続も使いません。アプリを終了すると、いつもの壁紙に戻ります。
 
@@ -16,7 +19,7 @@
 | [![藍色の余白に浮かぶ、青と金の細かな枝](docs/screenshots/mandelbrot.png)](docs/screenshots/mandelbrot.png) | [![青緑と紫、琥珀色の領域をつなぐ細かな輪](docs/screenshots/newton.png)](docs/screenshots/newton.png) |
 | 入り組んだ境界を探し、中心を固定してゆっくり拡大します。枝の先に、さらに小さな枝が現れます。 | 3つの根をゆっくり動かし、どの根に収束するかで色を分けます。色の境目に小さな輪が生まれ、形を変えていきます。 |
 
-掲載画像はすべて Bloom の Metal 描画をそのまま保存したものです。各画像をクリックすると原寸で見られます。
+2枚の静止画は Bloom の Metal 描画をそのまま保存したものです。クリックすると原寸で見られます。
 
 <a id="start"></a>
 ## はじめる
@@ -28,7 +31,7 @@ Xcode Command Line Tools を用意して、ターミナルで次を実行しま�
 ```sh
 git clone https://github.com/tomy5/Bloom.git
 cd Bloom
-./build.sh
+./macOS/build.sh
 open build/Bloom.app
 ```
 
@@ -73,6 +76,16 @@ Set-Location Bloom
 ログイン時の起動を無効にして Bloom を終了し、アプリまたは展開フォルダを削除してください。設定も削除する場合、Mac では `defaults delete local.hiromu.Bloom` を実行します。Windows ではレジストリエディターで `HKCU\Software\Bloom` を削除します。ログイン登録が残った場合は `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` の値 `Bloom` のみが対象です。書き出した PNG は保存先に残ります。
 
 </details>
+
+## リポジトリ構成
+
+| フォルダ | 内容 |
+| --- | --- |
+| [macOS/](macOS/) | Swift・AppKit・Metal による Mac 版とビルドスクリプト |
+| [Windows/](Windows/) | Win32・Direct3D 11 による Windows 版とビルドスクリプト |
+| [Core/](Core/) | 両 OS で共有する探索処理、数式、配色 |
+| [Tests/](Tests/) | 共通コードのテスト |
+| [docs/](docs/) | 設計資料、検証記録、README の画像 |
 
 ## 開発資料
 
