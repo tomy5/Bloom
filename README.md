@@ -1,36 +1,79 @@
-# Bloom
+<div align="center">
+  <h1>Bloom</h1>
+  <p>フラクタルの境界を旅する、macOS と Windows のライブ壁紙。</p>
+  <p><a href="#gallery">ギャラリー</a>　·　<a href="#start">はじめる</a>　·　<a href="#controls">使い方</a>　·　<a href="docs/Design.md">描画の仕組み</a></p>
+</div>
 
-数学の式を反復し、候補を比較して次の景色を選ぶライブ壁紙です。動画や画像素材を使わず、すべて端末内で計算します。アカウント、ネットワーク、常駐サーバーは不要です。
+![深い藍と青緑の枝が、金色と珊瑚色の光を縁取るマンデルブロ集合](docs/screenshots/bloom.png)
 
-## 起動
+デスクトップに戻るたび、少し先の景色が見えます。Bloom は複素数の計算を繰り返し、アイコンの後ろにフラクタルをリアルタイムで描きます。映像素材もネット接続も使いません。アプリを終了すると、いつもの壁紙に戻ります。
 
-| 環境 | 導入方法 | 確認状況 |
-|---|---|---|
-| macOS 13以降を対象、Apple Silicon | `build/Bloom-arm64.dmg` 内のアプリをアプリケーションフォルダにコピーして起動。開発中は `build/Bloom.app` を直接起動できます。 | macOS 27.3、Apple M3で確認。アドホック署名、公証なし |
-| Windows 11 x64、Direct3D 11 Feature Level 11.0 | `build/Bloom-Windows-x64.zip` を展開し、Art.hlsl と同じ場所で Bloom.exe を起動 | Mac上でクロスビルドした実験版。未署名、Windows実機未検証 |
+<a id="gallery"></a>
+## ふたつの風景
 
-旧版のプロセスが動作中ならメニューバーから終了してから起動してください。アップデート時も一度終了して同じ場所に置き換えます。システムの壁紙設定は変更しません。終了時にアプリの描画面が消えます。
+| マンデルブロ集合 | ニュートン・フラクタル |
+| :--- | :--- |
+| [![藍色の余白に浮かぶ、青と金の細かな枝](docs/screenshots/mandelbrot.png)](docs/screenshots/mandelbrot.png) | [![青緑と紫、琥珀色の領域をつなぐ細かな輪](docs/screenshots/newton.png)](docs/screenshots/newton.png) |
+| 入り組んだ境界を探し、中心を固定してゆっくり拡大します。枝の先に、さらに小さな枝が現れます。 | 3つの根をゆっくり動かし、どの根に収束するかで色を分けます。色の境目に小さな輪が生まれ、形を変えていきます。 |
 
+掲載画像はすべて Bloom の Metal 描画をそのまま保存したものです。各画像をクリックすると原寸で見られます。
+
+<a id="start"></a>
+## はじめる
+
+### macOS 13 以降 · Apple Silicon
+
+Xcode Command Line Tools を用意して、ターミナルで次を実行します。
+
+```sh
+git clone https://github.com/tomy5/Bloom.git
+cd Bloom
+./build.sh
+open build/Bloom.app
+```
+
+メニューバーに渦巻きのアイコンが現れます。Dock には常駐しません。ニュートン・フラクタルから始めたいときは、最後の行を `open build/Bloom.app --args --newton` に替えてください。
+
+Apple M3 の2画面環境で描画を確認しています。ローカルビルドはアドホック署名で、公証はしていません。
+
+<details>
+<summary><strong>Windows 11 x64 · 実験版</strong></summary>
+
+Direct3D 11 の機能レベル 11.0 以上が必要です。Visual Studio Build Tools の C++ 環境、Windows SDK、LLVM Clang、Git を用意し、Developer PowerShell で実行します。
+
+```powershell
+git clone https://github.com/tomy5/Bloom.git
+Set-Location Bloom
+./Windows/build.ps1
+./build/windows/Bloom.exe
+```
+
+通知領域のアイコンから操作します。別の場所へ移す場合は `Bloom.exe` と `Art.hlsl` を同じフォルダに置いてください。Windows 版は未署名で、実機での壁紙表示は未検証です。Explorer の非公開の挙動に依存するため、環境によっては表示できません。
+
+</details>
+
+<a id="controls"></a>
 ## 使い方
 
-- Macはメニューバーの渦巻き、Windowsは通知領域のアイコンから操作します。まず対象ディスプレイを選びます。
-- マンデルブロ集合、ニュートン・フラクタルの2種類です。Macはメニューから直接、Windowsは「風景」から選べます。「2種類を巡る」で自動探索をオンにすると初期設定では5分ごとに切り替えます。
-- マンデルブロ集合だけを選ぶと、時間による切り替えを行わず中心を固定してズームします。最大倍率では拡大を停止します。「次の風景へ」で別の構造へ移動できます。
-- 「色彩・動き・省電力」で「自動」を選ぶと、マンデルブロ集合の深い藍、紫、青、青緑、珊瑚色、金、白の境目がゆっくり移ります。固定テーマも6種類から選べます。
-- 以前のお気に入りから対象の2種類だけを読み込みます。旧版の保存データは別のキーに保持しています。
-- 「ニュートン・フラクタル」は、ゆっくり動く3つの根に収束する領域を色分けします。Macでは終了後に `open build/Bloom.app --args --newton` で試せます。
-- プレビューはその時点の静止画と計算条件です。お気に入りは数式と初期条件を保存します。今の画面は長辺約3840画素のPNGとして保存できます。
-- Macは図形と色彩を画面別に、速度・明るさ・品質・自動探索・間隔・電力設定を共通で管理します。Windowsはこれらを画面別に管理し、速度と画質の選択肢は簡略化しています。一時停止とログイン起動は全画面共通です。
+まずメニューでディスプレイを選びます。画面ごとに別の風景と色を楽しめます。
 
-## データと削除
+| やりたいこと | Mac での操作 |
+| --- | --- |
+| ふたつの風景を交互に眺める | 「2種類を巡る」と「自動探索」を選択。初期設定は5分間隔です。 |
+| 同じ場所を深く拡大する | 「マンデルブロ集合」を選択。別の境界に移るときは「次の風景へ」を選びます。 |
+| 色や速さを変える | 「色彩・動き・省電力」で自動配色または6つの固定テーマ、ズーム速度、明るさを調整します。 |
+| 今の景色を残す | 「高解像度PNGを保存…」で長辺約3,840ピクセルの静止画を保存します。「お気に入り」は計算の初期条件を記録します。 |
+| 電池を長持ちさせる | 「バッテリー使用時に省電力」をオンにすると、描画解像度とフレームレートを下げます。 |
 
-Macはユーザー設定ドメイン `local.hiromu.Bloom`、Windowsは `HKCU\Software\Bloom` に設定と履歴を保存します。探索履歴・除外・お気に入りは各画面につき各48件までです。画面IDが変わると別設定になります。アプリが保存する画像はユーザーが選んだPNGだけです。描画用バッファはメモリ上にあり、終了すると解放されます。
+<details>
+<summary>設定の保存先とアンインストール</summary>
 
-「探索履歴と除外を消去」でお気に入りを残して履歴を消せます。アンインストールはログイン起動を無効にしてから終了し、アプリまたは展開フォルダを削除します。必要に応じてMacは `defaults delete local.hiromu.Bloom`、Windowsはレジストリエディターで上記のアプリ専用キーを削除します。Windowsでログイン登録だけが残った場合は `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` の値 `Bloom` のみが対象です。PNGは保存先に残ります。
+探索履歴・除外・お気に入りは、画面ごとに各48件まで端末内に保存します。Mac では「探索履歴と除外を消去」でお気に入りを残せます。
+
+ログイン時の起動を無効にして Bloom を終了し、アプリまたは展開フォルダを削除してください。設定も削除する場合、Mac では `defaults delete local.hiromu.Bloom` を実行します。Windows ではレジストリエディターで `HKCU\Software\Bloom` を削除します。ログイン登録が残った場合は `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` の値 `Bloom` のみが対象です。書き出した PNG は保存先に残ります。
+
+</details>
 
 ## 開発資料
 
-- [数式、探索、レンダリングとOS統合](docs/Design.md)
-- [技術選定、参考OSSとライセンス](docs/Research.md)
-- [ビルド、テスト、配布と署名](docs/Build.md)
-- [実測値、検証範囲、制約](docs/Verification.md)
+[数式とレンダリング](docs/Design.md) · [技術選定と参考 OSS](docs/Research.md) · [ビルドとテスト](docs/Build.md) · [実測値と制約](docs/Verification.md)
