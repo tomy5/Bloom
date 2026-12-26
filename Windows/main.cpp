@@ -23,7 +23,7 @@ static const wchar_t *settings = L"Software\\Bloom";
 static const wchar_t *startup =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 struct Profile {
-  unsigned mask = 0x1fffff, theme = 0, interval = 300;
+  unsigned mask = BLOOM_MASK, theme = 0, interval = 300;
   float speed = 1, light = 1, quality = 1;
   bool automatic = true, battery = true;
 };
@@ -49,7 +49,7 @@ struct Screen {
   wstring id;
   Profile prefs;
   unique_ptr<Renderer> renderer;
-  Prepared scene{Scene{1, 0.37f, 0, 0}};
+  Prepared scene{Scene{16, 0.37f, 0, 0}};
   future<Prepared> next;
   vector<Scene> history, banned, stars;
   float time = 0, age = 0, adaptive = 1;
@@ -63,6 +63,8 @@ struct Screen {
     rect = m.rcMonitor;
     id = m.szDevice;
     load(id, &prefs, sizeof prefs);
+    if (!(prefs.mask & BLOOM_MASK) || (prefs.mask & (prefs.mask - 1)))
+      prefs.mask = BLOOM_MASK;
     if (!prefs.mask || prefs.theme > 6 ||
         !(prefs.quality >= 0.4f && prefs.quality <= 1))
       prefs = Profile{};
@@ -73,20 +75,21 @@ struct Screen {
                        RRF_RT_REG_BINARY, nullptr, saved,
                        &bytes) == ERROR_SUCCESS)
         for (unsigned i = 0; i < bytes / sizeof(Scene); i++)
-          if (saved[i].kind >= 0 && saved[i].kind < 21 && saved[i].seed >= 0 &&
+          if (sceneAvailable(saved[i].kind) && saved[i].seed >= 0 &&
               saved[i].seed <= 1)
             items.push_back(saved[i]);
     };
     restore(L".history", history);
     restore(L".bans", banned);
-    restore(L".stars", stars);
+    restore(L".stars4", stars);
+    if(stars.empty())restore(L".stars",stars);
     POINT p = {rect.left, rect.top};
     ScreenToClient(host, &p);
-    window = CreateWindowExW(WS_EX_TRANSPARENT | WS_EX_NOACTIVATE,
-                             L"Bloom.Canvas", nullptr,
-                             WS_CHILD | WS_VISIBLE | WS_DISABLED, p.x, p.y,
-                             rect.right - rect.left, rect.bottom - rect.top,
-                             host, nullptr, GetModuleHandleW(nullptr), nullptr);
+    window =
+        CreateWindowExW(WS_EX_TRANSPARENT | WS_EX_NOACTIVATE, L"Bloom.Canvas",
+                        nullptr, WS_CHILD | WS_VISIBLE | WS_DISABLED, p.x, p.y,
+                        rect.right - rect.left, rect.bottom - rect.top, host,
+                        nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!window)
       throw runtime_error("Explorer host unavailable");
     renderer = make_unique<Renderer>(window, vertex.Get(), pixel.Get());
@@ -118,23 +121,26 @@ struct Screen {
       return;
     }
     bool eco = unplugged && prefs.battery;
-    bool solid = scene.recipe.kind == 6 || scene.recipe.kind == 7;
+
     auto now = GetTickCount64();
-    if (now - last < (eco ? 95 : solid || adaptive < 0.8 ? 62 : 39))
+    if (now - last < (eco ? 95 : adaptive < 0.8 ? 62 : 39))
       return;
     float dt = last ? min(0.2f, (now - last) * 0.001f) : 0;
     last = now;
     time += dt;
     age += dt * prefs.speed;
-    if (prefs.automatic && time >= prefs.interval)
+    if (prefs.automatic && prefs.mask != 1 && time >= prefs.interval)
       requested = true;
     bool changing = false;
     if (next.valid() &&
         next.wait_for(chrono::seconds(0)) == future_status::ready) {
       auto fresh = next.get();
       if (pending == version) {
+        bool keepZoom = scene.recipe.kind == 0 && fresh.recipe.kind == 0;
         scene = std::move(fresh);
-        time = age = 0;
+        time = 0;
+        if (!keepZoom)
+          age = 0;
         changing = true;
         requested = false;
         remember(history, L".history");
@@ -151,7 +157,7 @@ struct Screen {
     }
     int w = rect.right - rect.left, h = rect.bottom - rect.top;
     float scale = min({adaptive, prefs.quality, eco ? 0.56f : 1.f,
-                       sqrtf((solid ? 460000.f : 2600000.f) / (float(w) * h))});
+                       sqrtf(2600000.f / (float(w) * h))});
     renderer->draw(max(1, int(w * scale)), max(1, int(h * scale)), scene.recipe,
                    age, dt * prefs.speed, scene.world.get(), changing,
                    prefs.theme, prefs.light);
@@ -219,13 +225,13 @@ static void menu() {
     for (unsigned i = 0; i < s->stars.size(); i++)
       add(stars, 200 + i,
           title(s->stars[i].kind) + L" · " + to_wstring(s->stars[i].seed));
-    auto types = sub(L"図形");
-    const wchar_t *categories[] = {L"すべて", L"フラクタル", L"カオス・力学系",
-                                   L"自己組織化", L"幾何学・複素関数"};
-    for (int i = 0; i < 5; i++)
-      add(types, 10 + i, categories[i]);
-    for (int i = 0; i < 21; i++)
-      add(types, 100 + i, title(i), p.mask & (1u << i));
+    auto types = sub(L"風景");
+    add(types, 10, L"4種類を巡る", p.mask == BLOOM_MASK);
+    const wchar_t *names4[] = {L"マンデルブロ集合", L"フローフィールド",
+                               L"流体", L"ボロノイ図"};
+    int ix = 0;
+    for (int k : {0, 16, 17, 18})
+      add(types, 100 + k, names4[ix++], p.mask == (1u << k));
     auto colors = sub(L"色彩");
     const wchar_t *names[] = {L"自動",   L"星雲",         L"苔と翡翠", L"琥珀",
                               L"紫水晶", L"モノクローム", L"白金"};
@@ -237,9 +243,8 @@ static void menu() {
     add(main, 33, L"切り替え間隔 1 分", p.interval == 60);
   } else
     add(main, 9, L"壁紙ホストを再検出");
-  bool login =
-      RegGetValueW(HKEY_CURRENT_USER, startup, L"Bloom", RRF_RT_REG_SZ,
-                   nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+  bool login = RegGetValueW(HKEY_CURRENT_USER, startup, L"Bloom", RRF_RT_REG_SZ,
+                            nullptr, nullptr, nullptr) == ERROR_SUCCESS;
   add(main, 8, L"ログイン時に起動", login);
   add(main, 1, L"終了");
   POINT pt;
@@ -301,25 +306,17 @@ static void menu() {
   if (id == 5)
     p.battery = !p.battery;
   if (id == 6)
-    s->remember(s->stars, L".stars");
+    s->remember(s->stars, L".stars4");
   if (id == 7) {
     s->remember(s->banned, L".bans");
     s->version++;
     s->requested = true;
   }
-  if (id >= 10 && id <= 14) {
-    unsigned masks[] = {0x1fffff, 511, 63 << 9, 7 << 15, 7 << 18};
-    p.mask = masks[id - 10];
-  }
-  if (id >= 100 && id < 121) {
-    unsigned bit = 1u << (id - 100);
-    p.mask = p.mask == 0x1fffff ? bit : p.mask ^ bit;
-    if (!p.mask)
-      p.mask = bit;
-  }
-  if ((id >= 10 && id <= 14) || (id >= 100 && id < 121)) {
+  if (id == 10 || sceneAvailable(id - 100)) {
+    p.mask = id == 10 ? BLOOM_MASK : 1u << (id - 100);
     s->requested = true;
     s->version++;
+    paused = false;
   }
   if (id >= 20 && id <= 26)
     p.theme = id - 20;
@@ -396,9 +393,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR args, int) {
     canvas.lpfnWndProc = DefWindowProcW;
     RegisterClassW(&canvas);
     recreated = RegisterWindowMessageW(L"TaskbarCreated");
-    control = CreateWindowExW(WS_EX_TOOLWINDOW, c.lpszClassName, L"Bloom",
-                              WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance,
-                              nullptr);
+    control =
+        CreateWindowExW(WS_EX_TOOLWINDOW, c.lpszClassName, L"Bloom", WS_POPUP,
+                        0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
     tray.cbSize = sizeof tray;
     tray.hWnd = control;
     tray.uID = 1;

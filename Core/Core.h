@@ -3,6 +3,9 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+// Keep the original IDs so older favorites never change formula.
+#define BLOOM_MASK 0x70001u
+int sceneAvailable(int kind);
 typedef struct {
   int kind;
   float seed;

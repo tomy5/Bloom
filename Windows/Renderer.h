@@ -120,8 +120,7 @@ struct Renderer {
       prior.Reset();
       still.Reset();
     }
-    float grid =
-        world ? (scene.kind == 15 || scene.kind == 17 ? 2.f : 1.f) : 0.f;
+    float grid = theme == 0 ? 1.f : 0.f;
     Frame f = {{1.f / w, 1.f / h, float(scene.kind), age},
                {scene.seed, fade, light, grid},
                {}};

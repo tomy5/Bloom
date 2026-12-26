@@ -25,7 +25,7 @@ app=Bloom.app/Contents/MacOS/Bloom
 ```
 
 - benchmark は新しい探索点を毎回選び、CPUとGPUの比較、4Kと1440幅のオフスクリーン計測、JPEG保存を行います。gallery-test は各場を5回描画し、緑成分の範囲とコマンド完了を確認し一覧PNGを作ります。
-- smoke は約6秒で深度194からの遷移と省電力切り替えを模擬します。tour は約26秒でメニュー構成、全図形の切り替え、各プレビューのGPU出力、画面への表示完了を確認します。非表示や低速環境ではタイムアウト判定になります。
+- smoke は約6秒で深度194からの遷移と省電力切り替えを模擬します。tour は約8秒でメニュー構成、全図形の切り替え、各プレビューのGPU出力、画面への表示完了を確認します。非表示や低速環境ではタイムアウト判定になります。
 - `./package.sh` は再ビルド、ローカル署名、DMG作成、検証を実行します。公開用には証明書をキーチェーンに準備し、環境変数 DEVELOPER_ID に Developer ID Application の署名識別子を指定します。公証時は[Appleの手順](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)で認証プロファイルを用意します。
 
 ```sh

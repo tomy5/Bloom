@@ -71,7 +71,7 @@ final class Desktop: NSObject, MTKViewDelegate {
     window.animationBehavior = .none
     view = MTKView(frame: NSRect(origin: .zero, size: screen.frame.size), device: gpu.device)
     super.init()
-    requested = gallery.mask & 1 == 0 || !gallery.entries.isEmpty
+    requested = gallery.mask & 1 == 0
     if gallery.entries.isEmpty { gallery.entries = [Recipe(scene)] }
     view.delegate = self
     view.isPaused = true
@@ -84,7 +84,7 @@ final class Desktop: NSObject, MTKViewDelegate {
   deinit { window.close() }
 
   func frequency(_ eco: Bool) -> Double {
-    min(eco ? 10 : fps, landscape?.recipe.kind == 6 || landscape?.recipe.kind == 7 ? 15 : 24)
+    eco ? 10 : fps
   }
   func tick(_ now: Double, _ settings: Settings, _ eco: Bool) {
     guard window.occlusionState.contains(.visible), !settings.paused else {
@@ -125,12 +125,14 @@ final class Desktop: NSObject, MTKViewDelegate {
 
     if tour {
       if fade == 1 && sceneTime > 0.55 && !requested {
-        let k = (recipe.kind + 1) % 21
+        let k = patterns[(patterns.firstIndex(of: recipe.kind)! + 1) % patterns.count]
         if k != 0 { change(to: Recipe(Scene(kind: k, seed: 0.37, score: 0, hash: 0))) }
       }
     } else if testing {
       requested = level >= limit
-    } else if settings.automatic && (sceneTime >= settings.interval || level >= limit) {
+    } else if settings.automatic
+      && ((sceneTime >= settings.interval && gallery.mask != 1) || (level >= limit && level < 205))
+    {
       requested = true
     }
     if !tour
@@ -143,6 +145,7 @@ final class Desktop: NSObject, MTKViewDelegate {
       previous = snapshot(cmd, min(w, 1920))
       fade = previous == nil ? 1 : 0
       gallery.ready = nil
+      let continuing = landscape == nil && next.journey != nil && (level > 0 || progress > 0)
       if let j = next.journey {
         scene = j
         landscape = nil
@@ -150,8 +153,11 @@ final class Desktop: NSObject, MTKViewDelegate {
       } else {
         landscape = next
       }
-      level = next.recipe.level ?? 0
-      limit = Int.random(in: 145...205)
+      level =
+        continuing
+        ? min(205, max(level + (progress > 0 ? 1 : 0), next.recipe.level ?? 0))
+        : (next.recipe.level ?? 0)
+      limit = continuing ? 205 : Int.random(in: 145...205)
       current = nil
       upcoming = nil
       progress = 0
@@ -168,7 +174,8 @@ final class Desktop: NSObject, MTKViewDelegate {
       let field = art.field(gpu, cmd, w, h, delta)
       current = field
       gpu.draw(
-        cmd, pass, field, field, 0, elapsed, palette, flat: true, brightness: brightness,
+        cmd, pass, field, field, 0, elapsed, palette, flat: true,
+        style: art.style(gallery.theme == 0), brightness: brightness,
         previous: previous, fade: fade)
     } else {
       if current == nil {
@@ -187,7 +194,9 @@ final class Desktop: NSObject, MTKViewDelegate {
         row += rows
       }
       let duration: Float = testing ? 1.5 : 6 / Float(settings.speed)
-      if level < limit { progress = min(row < b.height ? 0.2 : 1, progress + dt / duration) }
+      if level < min(limit, 205) {
+        progress = min(row < b.height ? 0.2 : 1, progress + dt / duration)
+      }
       gpu.draw(
         cmd, pass, a, row < b.height ? a : b, progress, elapsed, palette, brightness: brightness,
         previous: previous, fade: fade)

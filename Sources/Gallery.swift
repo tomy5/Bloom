@@ -1,5 +1,8 @@
 import MetalKit
 
+let patterns: [Int32] = [0, 16, 17, 18]
+let allPatterns = UInt32(BLOOM_MASK)
+let patternNames: [Int32: String] = [0: "マンデルブロ集合", 16: "フローフィールド", 17: "流体", 18: "ボロノイ図"]
 struct Recipe: Codable {
   var kind: Int32
   var seed, score: Float
@@ -8,7 +11,7 @@ struct Recipe: Codable {
   var period: Int?
   var steps: Int?
   var level: Int?
-  var name: String { String(cString: sceneName(kind)) }
+  var name: String { patternNames[kind] ?? "" }
   var raw: Scene { Scene(kind: kind, seed: seed, score: score, hash: hash) }
   init(_ s: Scene) {
     kind = s.kind
@@ -36,6 +39,7 @@ final class Landscape {
   private var image: MTLTexture?
   private var carry: Float = 0
   var age: Float = 0
+  func style(_ auto: Bool) -> V { V(Float(recipe.kind), age, recipe.seed, auto ? 1 : 0) }
   init(_ r: Recipe) {
     recipe = r
     if r.kind == 0 {
@@ -74,8 +78,12 @@ final class Landscape {
       }
       return image!
     }
-    let heavy = recipe.kind == 6 || recipe.kind == 7
-    let cap: Double = heavy ? 480000 : 2_600_000
+    // Flow lines are evaluated at the final pixel centers in the fragment pass.
+    if recipe.kind == 16 {
+      if image == nil { image = gpu.texture(1, 1) }
+      return image!
+    }
+    let cap: Double = 2_600_000
     let factor = export ? 1 : min(1, sqrt(cap / Double(width * height)))
     let w = max(1, Int(Double(width) * factor))
     let h = max(1, Int(Double(height) * factor))
@@ -110,22 +118,24 @@ final class Gallery {
   init(_ key: String) {
     self.key = key
     let d = UserDefaults.standard
-    mask = UInt32(truncatingIfNeeded: d.integer(forKey: key + ".mask")) & 0x1fffff
-    if mask == 0 { mask = 0x1fffff }
+    mask = UInt32(truncatingIfNeeded: d.integer(forKey: key + ".mask")) & allPatterns
+    if mask.nonzeroBitCount != 1 { mask = allPatterns }
     theme = d.object(forKey: key + ".theme") as? Int ?? d.integer(forKey: "theme")
     if !(0...6).contains(theme) { theme = 0 }
     func load(_ name: String) -> [Recipe] {
       (try? JSONDecoder().decode([Recipe].self, from: d.data(forKey: key + name) ?? Data())) ?? []
     }
-    entries = load(".history")
-    favorites = load(".stars")
-    bans = load(".bans")
+    entries = load(".history").filter { patterns.contains($0.kind) }
+    favorites = load(d.data(forKey: key + ".stars4") == nil ? ".stars" : ".stars4").filter {
+      patterns.contains($0.kind)
+    }
+    bans = load(".bans").filter { patterns.contains($0.kind) }
   }
   func save() {
     let d = UserDefaults.standard
     d.set(Int(mask), forKey: key + ".mask")
     d.set(theme, forKey: key + ".theme")
-    for (suffix, list) in [(".history", entries), (".stars", favorites), (".bans", bans)] {
+    for (suffix, list) in [(".history", entries), (".stars4", favorites), (".bans", bans)] {
       d.set(try? JSONEncoder().encode(Array(list.suffix(48))), forKey: key + suffix)
     }
   }

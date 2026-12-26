@@ -15,7 +15,7 @@ struct Palette {
   }
 }
 struct Frame {
-  var view, motion, low, mid, high, extra: V
+  var view, motion, low, mid, high, extra, style: V
 }
 final class GPU {
   let device: MTLDevice
@@ -70,28 +70,26 @@ final class GPU {
       threadsPerThreadgroup: .init(width: 16, height: 8, depth: 1))
     e.endEncoding()
   }
+  static func zoomWindow(_ t: Float) -> Float { 0.74 * pow(0.8, t) }
   func draw(
     _ cmd: MTLCommandBuffer, _ pass: MTLRenderPassDescriptor, _ a: MTLTexture, _ b: MTLTexture,
-    _ t: Float, _ time: Float, _ palette: Palette, _ transition: Bool = false,
-    flat: Bool = false, brightness: Float = 1, previous: MTLTexture? = nil, fade: Float = 1
+    _ t: Float, _ time: Float, _ palette: Palette,
+    flat: Bool = false, style: V = .zero, brightness: Float = 1, previous: MTLTexture? = nil,
+    fade: Float = 1
   ) {
     let out = pass.colorAttachments[0].texture!
-    let z: Float = 0.74 * pow(0.8, t)
+    let z = Self.zoomWindow(t)
     let mix = max(0, (t - 0.2) / 0.8)
     var f = Frame(
       view: V(
-        1 / Float(out.width), 1 / Float(out.height), z, transition ? 0.81 - 0.07 * t : z * 1.25),
-      motion: V(0.029 * sin(time * 0.031), 0.026 * cos(time * 0.046), mix * mix * (3 - 2 * mix), 0),
-      low: palette.low, mid: palette.mid, high: palette.high, extra: V(brightness, fade, 0, 0))
+        1 / Float(out.width), 1 / Float(out.height), z, z * 1.25),
+      motion: V(0, 0, mix * mix * (3 - 2 * mix), 0),
+      low: palette.low, mid: palette.mid, high: palette.high, extra: V(brightness, fade, 0, 0),
+      style: style)
     if flat {
       f.view.z = 1
       f.view.w = 1
       f.motion = .zero
-      if a.pixelFormat == .r8Unorm {
-        let ratio = Float(out.width) / Float(out.height)
-        f.extra.z = max(1, ratio) * (a.width == 192 ? -1 : 1)
-        f.extra.w = max(1, 1 / ratio)
-      }
     }
 
     let e = cmd.makeRenderCommandEncoder(descriptor: pass)!

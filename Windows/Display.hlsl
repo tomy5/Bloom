@@ -1,8 +1,9 @@
 cbuffer Frame : register(b0) {
     float4 bounds; // inverse dimensions, formula, clock
-    float4 options; // seed, fade, exposure, simulation
+    float4 options; // seed, fade, exposure, automatic palette
     float4 lowColor,midColor,highColor;
 };
+float2 product(float2 a,float2 b){return float2(a.x*b.x-a.y*b.y,a.x*b.y+a.y*b.x);}
 cbuffer Path : register(b1) { float4 orbit[385]; };
 float journey(float2 p,float seconds,float phase){
     float2 dc=p*float2(1,-1)*1.65*exp2(-min(27.0,seconds/11));
@@ -33,17 +34,14 @@ float4 ps(float4 position:SV_Position):SV_Target {
     float2 p=uv-0.5;
     float ratio=bounds.y/bounds.x;
     float v=0;
-    if(options.w>0){
-        float2 q=p*max(float2(ratio,1/ratio),1);
-        if(options.w>1)q=frac(q+0.5)-0.5;
-        v=gridImage.SampleLevel(linearSampler,0.5+q,0).r;
-        if(options.w==1)v*=1-smoothstep(0.45,0.5,max(abs(q.x),abs(q.y)));
-    }else{
-        if(bounds.z==0)v=journey(p*float2(ratio,1),bounds.w,options.x);
-        else v=art(p*float2(ratio,1),int(bounds.z),bounds.w,options.x);
-    }
+    if(bounds.z==16)v=streamPhase(p*float2(ratio,1),bounds.w,options.x);
+    else if(bounds.z==17)v=gridImage.SampleLevel(linearSampler,uv,0).r;
+    else if(bounds.z==0)v=journey(p*float2(ratio,1),bounds.w,options.x);
+    else v=art(p*float2(ratio,1),int(bounds.z),bounds.w,options.x);
     float3 rgb=lerp(lowColor.xyz,midColor.xyz,smoothstep(0,0.66,v));
     rgb=lerp(rgb,highColor.xyz,smoothstep(0.54,1,v));
+    if(bounds.z==16 || bounds.z==17)
+        rgb=atmosphere(uv,bounds.z,v,bounds.w,options.x,midColor.xyz,highColor.xyz,options.w);
     rgb*=options.z*(1-0.36*dot(p,p));
     rgb+=(frac(52.982*frac(dot(position.xy,float2(.06711056,.00583715))))-.5)/255;
     if(options.y<1)rgb=lerp(snapshot.SampleLevel(linearSampler,uv,0).rgb,rgb,smoothstep(0,1,options.y));

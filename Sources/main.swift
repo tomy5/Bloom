@@ -55,7 +55,7 @@ final class App: NSObject, NSApplicationDelegate {
         $0.tour = true
         $0.requested = false
       }
-      DispatchQueue.main.asyncAfter(deadline: .now() + 26) {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
         for d in self.desktops {
           print(
             "visited", d.visited.sorted(), "failures", d.failures, "snapshots", d.snapshots,
@@ -64,7 +64,8 @@ final class App: NSObject, NSApplicationDelegate {
         exit(
           !self.desktops.isEmpty
             && self.desktops.allSatisfy {
-              $0.visited.count == 21 && $0.failures == 0 && $0.snapshots == 21 && $0.presented > 100
+              $0.visited.count == patterns.count && $0.failures == 0
+                && $0.snapshots == patterns.count && $0.presented > 30
             } ? 0 : 2)
       }
     }
@@ -80,7 +81,7 @@ final class App: NSObject, NSApplicationDelegate {
         exit(
           !self.desktops.isEmpty
             && self.desktops.allSatisfy {
-              $0.presented > 20 && $0.failures == 0 && $0.history.count == 1 && $0.level < 10
+              $0.presented > 20 && $0.failures == 0 && $0.history.count == 1 && $0.level >= 195
                 && $0.view.drawableSize.width < $0.size.width
             } ? 0 : 2)
       }

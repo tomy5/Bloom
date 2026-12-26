@@ -46,6 +46,7 @@ extension Desktop {
     let out = gpu.texture(width, h, output: true)
     gpu.draw(
       cmd, gpu.pass(out), a, b, progress, elapsed, palette, flat: landscape != nil,
+      style: landscape?.style(gallery.theme == 0) ?? .zero,
       brightness: brightness)
     return out
   }

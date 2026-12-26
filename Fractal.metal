@@ -31,19 +31,19 @@ kernel void field(texture2d<float,access::write> out [[texture(0)]],
 vertex float4 triangle(uint i [[vertex_id]]) {
     return float4(i==1?3.f:-1.f,i==2?3.f:-1.f,0,1);
 }
-struct Frame { float4 view, motion, low, mid, high, extra; };
+struct Frame { float4 view, motion, low, mid, high, extra, style; };
 fragment float4 color(float4 pos [[position]], texture2d<float> a [[texture(0)]],
                       texture2d<float> b [[texture(1)]],texture2d<float> previous [[texture(2)]],constant Frame &f [[buffer(0)]]) {
     constexpr sampler s(coord::normalized,filter::linear,address::clamp_to_edge);
     float2 uv=pos.xy*f.view.xy-0.5+f.motion.xy;
     float2 q=uv;
-    if(f.extra.z!=0)q*=float2(abs(f.extra.z),f.extra.w);
-    if(f.extra.z<0)q=fract(q+0.5)-0.5;
     float x=a.sample(s,0.5+q*f.view.z).r, y=b.sample(s,0.5+q*f.view.w).r;
-    if(f.extra.z>0) {x*=1-smoothstep(0.45f,0.5f,max(abs(q.x),abs(q.y)));}
     float v=mix(x,y,f.motion.z);
     float3 rgb=mix(f.low.xyz,f.mid.xyz,smoothstep(0.f,0.66f,v));
     rgb=mix(rgb,f.high.xyz,smoothstep(0.54f,1.f,v));
+    if(f.style.x==16)x=streamPhase(uv*float2(f.view.y/f.view.x,1),f.style.y,f.style.z);
+    if(f.style.x==16 || f.style.x==17)
+        rgb=atmosphere(pos.xy*f.view.xy,f.style.x,x,f.style.y,f.style.z,f.mid.xyz,f.high.xyz,f.style.w);
     float noise=fract(52.982*fract(dot(pos.xy,float2(.06711056,.00583715))))-.5;
     rgb*=f.extra.x;
     float3 result=rgb*(1-0.36*dot(uv,uv))+noise/255;

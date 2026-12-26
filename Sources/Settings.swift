@@ -76,15 +76,12 @@ final class Settings: NSObject, NSMenuDelegate {
     add(paused ? "全画面を再開" : "全画面を一時停止", 1).keyEquivalent = " "
     _ = add("次の風景へ", 2)
     _ = add("自動探索", 7, automatic)
-    let modes = NSMenu()
-    add("表示する図形", 0).submenu = modes
-    for (i, title) in ["すべて", "フラクタル", "カオス・力学系", "自己組織化", "幾何学・複素関数"].enumerated() {
-      _ = add(title, 100 + i, g.mask == masks[i], modes)
+    menu.addItem(.separator())
+    _ = add("4種類を巡る", 100, g.mask == allPatterns)
+    for k in patterns {
+      _ = add(patternNames[k]!, 120 + Int(k), g.mask == (1 << k))
     }
-    modes.addItem(.separator())
-    for i in 0..<21 {
-      _ = add(String(cString: sceneName(Int32(i))), 120 + i, g.mask & (1 << i) != 0, modes)
-    }
+    menu.addItem(.separator())
     let stars = NSMenu()
     add("お気に入り", 0).submenu = stars
     _ = add("現在の風景を保存", 8, false, stars)
@@ -94,6 +91,8 @@ final class Settings: NSObject, NSMenuDelegate {
     _ = add("この風景を除外", 9)
     _ = add("高解像度PNGを保存…", 90)
     menu.addItem(.separator())
+    let tuning = NSMenu()
+    add("色彩・動き・省電力", 0).submenu = tuning
     let choices = [
       ["自動", "星雲", "苔と翡翠", "琥珀", "紫水晶", "モノクローム", "白金"],
       ["ゆっくり", "標準", "速め"], ["ゆっくり", "標準", "速め"], ["55%", "80%", "100%"],
@@ -101,17 +100,16 @@ final class Settings: NSObject, NSMenuDelegate {
     ]
     for (i, title) in ["色彩", "ズーム速度", "動きの速度", "明るさ", "描画品質", "切り替え間隔"].enumerated() {
       let sub = NSMenu()
-      add(title, 0).submenu = sub
+      add(title, 0, false, tuning).submenu = sub
       let value = i == 0 ? g.theme : defaults.integer(forKey: keys[i])
       for (j, s) in choices[i].enumerated() { _ = add(s, 10 * (i + 1) + j, value == j, sub) }
     }
-    _ = add("探索履歴と除外を消去", 91)
-    _ = add("バッテリー使用時に省電力", 3, defaults.bool(forKey: "battery"))
+    _ = add("探索履歴と除外を消去", 91, false, tuning)
+    _ = add("バッテリー使用時に省電力", 3, defaults.bool(forKey: "battery"), tuning)
     _ = add("ログイン時に起動", 4, SMAppService.mainApp.status == .enabled)
     menu.addItem(.separator())
     add("Bloom を終了", 5).keyEquivalent = "q"
   }
-  let masks: [UInt32] = [0x1fffff, 511, 63 << 9, 7 << 15, 7 << 18]
   @objc func selectItem(_ row: NSMenuItem) {
     if row.tag == 5 {
       NSApp.terminate(nil)
@@ -155,16 +153,10 @@ final class Settings: NSObject, NSMenuDelegate {
       g.bans = []
       g.invalidate()
       g.save()
-    case 100...104:
-      g.mask = masks[row.tag - 100]
+    case 100, 120, 136...138:
+      g.mask = row.tag == 100 ? allPatterns : 1 << (row.tag - 120)
       paused = false
-      d.change()
-    case 120...140:
-      let bit: UInt32 = 1 << (row.tag - 120)
-      g.mask = (masks.contains(g.mask) && g.mask != bit) ? bit : g.mask ^ bit
-      if g.mask == 0 { g.mask = bit }
-      paused = false
-      d.change()
+      if g.mask != 1 << d.recipe.kind { d.change() } else { d.requested = false }
     case 200...247:
       paused = false
       d.change(to: g.favorites[row.tag - 200])

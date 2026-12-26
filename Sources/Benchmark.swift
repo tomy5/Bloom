@@ -2,6 +2,15 @@ import AppKit
 import Metal
 
 func benchmark(_ gpu: GPU) {
+  var last = Float.infinity
+  for level in 0...205 {
+    for tick in 0..<60 {
+      let window = pow(Float(0.8), Float(level)) * GPU.zoomWindow(Float(tick) / 60)
+      precondition(window < last)
+      last = window
+    }
+  }
+  precondition(abs(GPU.zoomWindow(1) * 1.25 - GPU.zoomWindow(0)) < 1e-6)
   let tiny = Real(1e-24)
   precondition(((Real(1) + tiny) + -Real(1)).h == tiny.h)
   let j = Explorer.solve(C(y: Real(1)), 3, 2)!
@@ -115,15 +124,15 @@ func compare(_ gpu: GPU, _ scene: Journey, _ level: Int) {
 }
 
 func galleryTest(_ gpu: GPU) {
-  let width = 960
-  let height = 540
+  let width = 1280
+  let height = 720
   let total = NSBitmapImageRep(
-    bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: 1260, bitsPerSample: 8,
+    bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: 720, bitsPerSample: 8,
     samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
     bytesPerRow: width * 4, bitsPerPixel: 32)!
-  for i in 0..<21 {
+  for (i, k) in patterns.enumerated() {
     autoreleasepool {
-      let scene = Landscape(Recipe(discover(1 << i, nil, 0, nil, 0, UInt32(99 + i))))
+      let scene = Landscape(Recipe(discover(1 << k, nil, 0, nil, 0, UInt32(99 + i))))
       let out = gpu.texture(width, height, output: true)
       var cost = 0.0
       for frame in 0..<5 {
@@ -135,26 +144,30 @@ func galleryTest(_ gpu: GPU) {
         } else {
           image = scene.field(gpu, cmd, width, height, 0.06)
         }
-        gpu.draw(cmd, gpu.pass(out), image, image, 0, 0, Palette.all[(i + i / 3) % 6], flat: true)
+        gpu.draw(
+          cmd, gpu.pass(out), image, image, 0, 0, Palette.all[(i + i / 3) % 6], flat: true,
+          style: scene.style(true))
         cmd.commit()
         cmd.waitUntilCompleted()
         precondition(cmd.status == .completed)
         if frame > 0 { cost += 250 * (cmd.gpuEndTime - cmd.gpuStartTime) }
       }
       let bitmap = gpu.bitmap(out)
+      try! bitmap.representation(using: .png, properties: [:])!.write(
+        to: URL(fileURLWithPath: "scene-\(k).png"))
       let pixels = bitmap.bitmapData!
       var lo = 255
       var hi = 0
-      for y in 0..<180 {
-        for x in 0..<320 {
-          let dst = 4 * ((y + i / 3 * 180) * width + x + i % 3 * 320)
-          let src = 4 * (3 * y * width + 3 * x)
+      for y in 0..<360 {
+        for x in 0..<640 {
+          let dst = 4 * ((y + i / 2 * 360) * width + x + i % 2 * 640)
+          let src = 4 * (2 * y * width + 2 * x)
           for channel in 0..<4 {
             var sum = 0
-            for j in 0..<3 {
-              for i in 0..<3 { sum += Int(pixels[src + 4 * (j * width + i) + channel]) }
+            for j in 0..<2 {
+              for i in 0..<2 { sum += Int(pixels[src + 4 * (j * width + i) + channel]) }
             }
-            total.bitmapData![dst + channel] = UInt8(sum / 9)
+            total.bitmapData![dst + channel] = UInt8(sum / 4)
           }
           let v = Int(pixels[src + 1])
           lo = min(lo, v)

@@ -7,9 +7,9 @@
 #include <vector>
 int main(int argc, char **) {
   int iterations = argc > 1 ? 2000 : 100;
-  assert(!worldCreate(15, NAN));
-  assert(!worldCreate(14, INFINITY));
-  assert(!worldCreate(15, -1));
+  assert(!worldCreate(17, NAN));
+  assert(!worldCreate(17, INFINITY));
+  assert(!worldCreate(17, -1));
   assert(!Reference::escapes(0, 0) && !Reference::escapes(-1, 0) &&
          Reference::escapes(1, 1));
   for (int i = 0; i < 80; i++) {
@@ -21,10 +21,10 @@ int main(int argc, char **) {
   }
   assert(sampleArt(0, 0, -0.13f / 2.3f, 0, 0) < 0.04f);
   assert(sampleArt(0, 2, 0, 0, 0) > 0.04f);
-  assert(sampleArt(2, 0, 0, 0, 0) < 0.04f);
-  assert(sampleArt(5, 0, 0, 0, 0) < 0.04f);
+  assert(!sceneAvailable(6));
+  assert(discover(1u << 6, nullptr, 0, nullptr, 0, 1).kind == 0);
   std::vector<Scene> history;
-  for (int k = 0; k < 21; k++) {
+  for (int k : {0, 16, 17, 18}) {
     Scene s = discover(1u << k, nullptr, 0, nullptr, 0, 567);
     assert(s.kind == k && std::isfinite(s.score));
     int n = worldSize(k);
@@ -51,8 +51,10 @@ int main(int argc, char **) {
         assert(std::isfinite(v) && v >= -0.1f && v <= 1.1f);
       }
     printf("%s %.2f\n", sceneName(k), s.score);
-    Scene a = discover(0x1fffff, history.data(), history.size(), nullptr, 0, k);
-    for (int i = std::max(0, int(history.size()) - 12); i < int(history.size());
+    Scene a =
+        discover(BLOOM_MASK, history.data(), history.size(), nullptr, 0, k);
+    assert(sceneAvailable(a.kind));
+    for (int i = std::max(0, int(history.size()) - 3); i < int(history.size());
          i++)
       assert(history[i].kind != a.kind);
     history.push_back(a);
