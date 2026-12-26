@@ -33,11 +33,11 @@ struct Renderer {
   ComPtr<ID3D11Buffer> params, path;
   float anchor = -1;
   ComPtr<ID3D11SamplerState> sampler;
-  ComPtr<ID3D11Texture2D> data, still, back;
-  ComPtr<ID3D11ShaderResourceView> input, prior;
+  ComPtr<ID3D11Texture2D> still, back;
+  ComPtr<ID3D11ShaderResourceView> prior;
   ComPtr<ID3D11RenderTargetView> output;
   unsigned width = 0, height = 0;
-  int resolution = 0;
+
   float fade = 1;
   struct Frame {
     float bounds[4], options[4], color[3][4];
@@ -84,8 +84,8 @@ struct Renderer {
     width = w;
     height = h;
   }
-  void draw(int w, int h, Scene scene, float age, float dt, World *world,
-            bool changing, int theme, float light) {
+  void draw(int w, int h, Scene scene, float age, float dt, bool changing,
+            int theme, float light) {
     if (changing && back) {
       D3D11_TEXTURE2D_DESC d;
       back->GetDesc(&d);
@@ -98,31 +98,14 @@ struct Renderer {
       fade = 0;
     }
     resize(w, h);
-    if (world) {
-      int n = worldSize(scene.kind);
-      if (n != resolution) {
-        data.Reset();
-        input.Reset();
-        D3D11_TEXTURE2D_DESC t = {};
-        t.Width = t.Height = n;
-        t.MipLevels = t.ArraySize = t.SampleDesc.Count = 1;
-        t.Format = DXGI_FORMAT_R8_UNORM;
-        t.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        check(device->CreateTexture2D(&t, nullptr, &data));
-        check(device->CreateShaderResourceView(data.Get(), nullptr, &input));
-        resolution = n;
-      }
-      context->UpdateSubresource(data.Get(), 0, nullptr, worldStep(world, dt),
-                                 n, 0);
-    }
     fade = std::min(1.f, fade + dt / 6);
     if (fade == 1) {
       prior.Reset();
       still.Reset();
     }
-    float grid = theme == 0 ? 1.f : 0.f;
+    float automatic = theme == 0 ? 1.f : 0.f;
     Frame f = {{1.f / w, 1.f / h, float(scene.kind), age},
-               {scene.seed, fade, light, grid},
+               {scene.seed, fade, light, automatic},
                {}};
     float t = age / 95 + scene.seed * 6;
     int index = theme ? theme - 1 : int(t) % 6;
@@ -145,8 +128,7 @@ struct Renderer {
     }
     context->PSSetConstantBuffers(1, 1, path.GetAddressOf());
     context->PSSetSamplers(0, 1, sampler.GetAddressOf());
-    ID3D11ShaderResourceView *textures[] = {input.Get(), prior.Get()};
-    context->PSSetShaderResources(0, 2, textures);
+    context->PSSetShaderResources(0, 1, prior.GetAddressOf());
     context->Draw(3, 0);
     check(swap->Present(0, 0));
   }

@@ -1,107 +1,102 @@
 // Compiled as Metal, HLSL and Clang C++ (small scouting previews).
-// A stream function: the field (dPsi/dy,-dPsi/dx) is tangent to its contours.
-float streamPhase(float2 p, float t, float seed) {
-  float a = t * 0.105f + seed * 6.283185f;
-  float x = p.x, y = p.y;
-  y += 0.085f * sin(5.f * x + a) + 0.044f * sin(11.f * x - 0.8f * a);
-  x += 0.116f * sin(6.4f * y - 0.72f * a) + 0.042f * sin(13.f * y + a);
-  y += 0.075f * sin(7.f * x + 1.3f * a);
-  x += 0.051f * sin(8.3f * y + 0.78f * a) +
-       0.022f * sin(17.3f * y + 4.f * x - a);
-  return 82.f * x + 0.45f * sin(4.f * y - a);
-}
-
-// Deform a translucent dye sheet by successive area-preserving shears.
-float smoke(float2 uv, float clock, float seed, float dye) {
-  float a = clock * 0.32f + seed * 6.28f;
-  float u = uv.x;
-  float x = u, y = uv.y - 0.5f;
-  float b = clamp((u - 0.11f) * 1.34f, 0.f, 1.f);
-  y += 0.055f * sin(x * 7.f - a) * b + 0.075f * b * dye;
-  x += 0.16f * b * sin(10.f * y + a * 0.65f);
-  y += b * (0.13f * sin(11.f * x - a) + 0.058f * sin(23.f * x - a * 1.6f));
-  x += 0.048f * b * sin(27.f * y - a * 0.8f + 4.f * dye);
-  y += 0.045f * b * sin(27.f * x - a * 1.25f);
-  x += 0.021f * b * sin(52.f * y + a * 0.55f);
-  y += 0.018f * b * sin(52.f * x - a * 1.5f);
-  float turbulence = clamp((u - 0.16f) * 1.65f, 0.f, 1.f);
-  x += 0.022f * turbulence * sin(46.f * y - a * 1.1f + sin(19.f * x - a));
-  y += 0.021f * turbulence * sin(38.f * x - a * 2.f + sin(48.f * y + a));
-  float opacity = 0.f;
-  for (int i = 0; i < 8; i++) {
-    float z = float(i) / 7.f;
-    float r = 0.174f * (1.f - 0.72f * b) * (1.f + 0.12f * sin(11.f * x - a));
-    float h = y + z * b *
-                      (0.22f * sin(15.f * x - a + z * 2.f) +
-                       0.042f * cos(39.f * x - 1.6f * a + z * 2.f));
-    float dist = abs(h) / r;
-    float rim = abs(dist - 1.f);
-    float edge = 0.15f * exp(-rim * 40.f) + 0.048f * exp(-rim * 6.f);
-    opacity += edge + 0.031f * clamp(1.f - dist, 0.f, 1.f);
-  }
-  float mouth = (u - 0.11f) / 0.061f;
-  float opening = mouth * mouth + y * y / 0.0303f;
-  float mask = clamp((u - 0.091f) * 45.f, 0.f, 1.f);
-  opacity *= mask * (0.28f + 0.72f * clamp((opening - 0.9f) * 6.f, 0.f, 1.f));
-  opacity += (0.15f + 0.19f * mask) * exp(-abs(opening - 1.f) * 25.f) +
-             0.065f * clamp(1.f - opening, 0.f, 1.f);
-  return clamp(opacity * (1.04f + 1.48f * b) *
-                   (1.f - clamp((u - 0.72f) * 4.f, 0.f, 1.f)),
-               0.f, 1.f);
-}
-
 #ifndef BLOOM_CPU
-// Compose at output resolution so subpixel contours do not shimmer on zoom.
-float3 atmosphere(float2 uv, float kind, float value, float age, float seed,
-                  float3 mid, float3 high, float natural) {
-  float3 tint;
-  float gain;
-  if (kind == 16.f) {
-    float width = clamp(fwidth(value), 0.018f, 0.48f);
-    float dist = abs(value - floor(value + 0.5f));
-    float lineWeight = exp(-dist * dist / (width * width * 0.46f));
-    float halo = 0.14f * exp(-dist * dist / (width * width * 6.f));
-    gain = (lineWeight + halo) *
-           (0.62f + 0.17f * cos(value * 0.34f + uv.y * 5.f - age * 0.17f));
-    float blend = 0.5f + 0.5f * sin(8.f * uv.y + value * 0.056f + age * 0.075f +
-                                    seed * 5.f);
-    tint = float3(0.56f, 0.30f, 0.98f) * (1.f - blend) +
-           float3(1.f, 0.69f, 0.33f) * blend;
-  } else {
-    gain = smoke(uv, age, seed, value);
-    float blend =
-        smoothstep(0.18f, 0.72f, uv.x + 0.09f * sin(7.f * uv.y + age * 0.1f));
-    tint = float3(0.89f, 0.24f, 0.94f) * (1.f - blend) +
-           float3(0.12f, 0.64f, 1.f) * blend;
+// Interpolate adjacent mineral tones with soft transitions.
+float3 mandelColor(float v, float seconds, float natural, float3 low,
+                   float3 mid, float3 high) {
+  float3 fixedTone = low + (mid - low) * smoothstep(0.f, 0.60f, v);
+  fixedTone += (high - fixedTone) * smoothstep(0.52f, 0.96f, v);
+  if (natural < 0.5f)
+    return fixedTone;
+  float drift = sin(0.033f * seconds);
+  float x = v + 0.24f * drift * v * (1.f - v);
+  float3 rgb = float3(0.012f, 0.014f, 0.052f);
+  rgb += (float3(0.14f, 0.075f, 0.36f) - rgb) * smoothstep(0.f, 0.23f, x);
+  rgb += (float3(0.13f, 0.32f, 0.74f) - rgb) * smoothstep(0.17f, 0.40f, x);
+  rgb += (float3(0.035f, 0.76f, 0.74f) - rgb) * smoothstep(0.34f, 0.59f, x);
+  rgb += (float3(1.f, 0.53f, 0.36f) - rgb) * smoothstep(0.54f, 0.76f, x);
+  rgb += (float3(1.f, 0.89f, 0.57f) - rgb) * smoothstep(0.72f, 0.90f, x);
+  rgb += (float3(1.f, 0.98f, 0.90f) - rgb) * smoothstep(0.87f, 0.99f, x);
+  return rgb * 0.87f + fixedTone * 0.13f;
+}
+#endif
+
+float2 newtonMul(float2 a, float2 b) {
+  return float2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
+}
+
+// Newton iteration on (z-a)(z-b)(z-c). Each channel represents one basin.
+float3 newtonBasin(float2 z, float2 a, float2 b, float2 c) {
+  for (int i = 0; i < 40; ++i) {
+    float2 u = z - a, v = z - b, w = z - c;
+    float da = dot(u, u), db = dot(v, v), dc = dot(w, w);
+    float d = min(da, min(db, dc));
+    if (d < 1.e-5f) {
+      // Near a simple root the number of accurate digits doubles per step.
+      float n = max(0.f, float(i) - log2(-log(max(d, 1.e-14f)) / 11.512925f));
+      float light = 0.11f + 0.89f * (1.f - exp(-0.099f * n)) *
+                                (0.78f + 0.22f * cos(1.65f * n));
+      if (d == da)
+        return float3(light, 0.f, 0.f);
+      if (d == db)
+        return float3(0.f, light, 0.f);
+      return float3(0.f, 0.f, light);
+    }
+    float2 uv = newtonMul(u, v);
+    float2 df = uv + newtonMul(u + v, w);
+    float denom = dot(df, df);
+    if (denom < 1.e-13f || denom > 1.e25f)
+      break;
+    z -= newtonMul(newtonMul(uv, w), float2(df.x, -df.y)) / denom;
   }
-  float3 base = tint * natural + mid * (1.f - natural);
-  float highlight = smoothstep(0.32f, 0.98f, gain);
-  float3 glow = high * (1.f - natural) + float3(0.9f, 0.94f, 1.f) * natural;
-  return float3(0.009f, 0.008f, 0.019f) +
-         gain * (base + (glow - base) * highlight * 0.85f);
+  return float3(0.f, 0.f, 0.f);
+}
+float3 newtonField(float2 p, float t, float seed) {
+  float phase = 6.2831853f * seed;
+  float angle = phase + t * 0.023f;
+  float2 z = newtonMul(p, float2(cos(angle), sin(angle))) *
+             (1.62f + 0.54f * cos(phase + t * 0.043f));
+  float2 a = float2(1.f + 0.19f * sin(phase + t * 0.061f),
+                    0.3f * sin(phase + t * 0.049f));
+  float2 b = float2(-0.5f + 0.26f * sin(phase * 2.f - t * 0.053f),
+                    0.8660254f + 0.16f * sin(phase + t * 0.071f));
+  float2 c = float2(-0.5f + 0.21f * sin(phase + t * 0.037f),
+                    -0.8660254f + 0.2f * sin(phase * 3.f - t * 0.041f));
+  return newtonBasin(z, a, b, c);
+}
+#ifndef BLOOM_CPU
+// Extra subpixel samples along slow-converging filaments.
+float3 newtonFiltered(float2 p, float t, float seed, float pixelSize) {
+  float3 w = newtonField(p, t, seed);
+  if (w.x + w.y + w.z < 0.49f)
+    return w;
+  float2 d = float2(0.32f, 0.16f) * pixelSize;
+  float2 e = float2(-d.y, d.x);
+  return (w + newtonField(p + d, t, seed) + newtonField(p - d, t, seed) +
+          newtonField(p + e, t, seed) + newtonField(p - e, t, seed)) *
+         0.2f;
+}
+float3 newtonColor(float3 w, float natural, float3 low, float3 mid,
+                   float3 high) {
+  float l = w.x + w.y + w.z;
+  float3 base = w.x * float3(0.04f, 0.86f, 0.99f) +
+                w.y * float3(0.64f, 0.32f, 1.f) +
+                w.z * float3(1.f, 0.45f, 0.19f);
+  float3 themed = mid * (w.x + 0.5f * w.y) + high * (w.z + 0.5f * w.y);
+  float3 glow = natural * float3(0.88f, 0.96f, 1.f) + (1.f - natural) * high;
+  return low * 0.3f +
+         (natural * base + (1.f - natural) * themed) * (0.43f + l * 0.76f) +
+         glow * (0.53f * smoothstep(0.6f, 1.f, l));
 }
 #endif
 
 float art(float2 p, int k, float t, float seed) {
-  if (k == 16)
-    return 0.5f + 0.5f * cos(6.283185f * streamPhase(p, t, seed));
-  float a = seed * 6.2831853f + t * 0.036f;
-  if (k == 18) {
-    float2 u = p * 6.f + float2(t * 0.055f, seed * 42.f);
-    float first = 100.f, second = 100.f;
-    for (int i = -2; i <= 2; i++)
-      for (int j = -2; j <= 2; j++) {
-        float2 g = floor(u) + float2(float(i), float(j));
-        float phase = dot(g, float2(71.7f, 33.1f));
-        float2 v = g + 0.5f + 0.42f * sin(float2(phase, phase * 1.73f) + a) - u;
-        float r = dot(v, v);
-        second = min(second, max(first, r));
-        first = min(first, r);
-      }
-    float gap = sqrt(second) - sqrt(first);
-    return 0.14f + 0.37f * exp(-first * 4.f) + 0.39f * exp(-gap * 24.f);
+#ifdef BLOOM_CPU
+  if (k == 4) {
+    float3 w = newtonField(p, t, seed);
+    return w.x + 0.68f * w.y + 0.43f * w.z;
   }
-
+#endif
+  float a = seed * 6.2831853f + t * 0.036f;
   float2 c = p * (2.3f * exp(-0.03719f * t)) + float2(-0.74f, 0.13f);
   float2 z = float2(0.f, 0.f);
   for (int i = 0; i < 144; i++) {

@@ -77,7 +77,7 @@ final class Settings: NSObject, NSMenuDelegate {
     _ = add("次の風景へ", 2)
     _ = add("自動探索", 7, automatic)
     menu.addItem(.separator())
-    _ = add("4種類を巡る", 100, g.mask == allPatterns)
+    _ = add("\(patterns.count)種類を巡る", 100, g.mask == allPatterns)
     for k in patterns {
       _ = add(patternNames[k]!, 120 + Int(k), g.mask == (1 << k))
     }
@@ -153,7 +153,7 @@ final class Settings: NSObject, NSMenuDelegate {
       g.bans = []
       g.invalidate()
       g.save()
-    case 100, 120, 136...138:
+    case 100, 120, 124:
       g.mask = row.tag == 100 ? allPatterns : 1 << (row.tag - 120)
       paused = false
       if g.mask != 1 << d.recipe.kind { d.change() } else { d.requested = false }

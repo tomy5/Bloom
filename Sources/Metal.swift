@@ -45,9 +45,10 @@ final class GPU {
     display = try d.makeRenderPipelineState(descriptor: p)
   }
 
-  func texture(_ w: Int, _ h: Int, output: Bool = false) -> MTLTexture {
+  func texture(_ w: Int, _ h: Int, output: Bool = false, basins: Bool = false) -> MTLTexture {
     let desc = MTLTextureDescriptor.texture2DDescriptor(
-      pixelFormat: output ? .bgra8Unorm : .r16Float, width: w, height: h, mipmapped: false)
+      pixelFormat: output ? .bgra8Unorm : (basins ? .rgba8Unorm : .r16Float), width: w, height: h,
+      mipmapped: false)
     desc.usage = output ? [.renderTarget] : [.shaderWrite, .shaderRead]
     desc.storageMode = output ? .shared : .private
     return device.makeTexture(descriptor: desc)!

@@ -23,6 +23,13 @@ final class App: NSObject, NSApplicationDelegate {
     settings = Settings()
     settings.screens = { [weak self] in self?.desktops ?? [] }
     rebuild()
+    if CommandLine.arguments.contains("--newton") {
+      for d in desktops {
+        d.change(
+          to: Recipe(Scene(kind: 4, seed: Float.random(in: 0..<1), score: 0, hash: 0))
+        )
+      }
+    }
     let workspace = NSWorkspace.shared.notificationCenter
     workspace.addObserver(
       self, selector: #selector(sleepScreen), name: NSWorkspace.screensDidSleepNotification,

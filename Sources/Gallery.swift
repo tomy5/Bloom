@@ -1,8 +1,10 @@
 import MetalKit
 
-let patterns: [Int32] = [0, 16, 17, 18]
+let patterns: [Int32] = [0, 4]
 let allPatterns = UInt32(BLOOM_MASK)
-let patternNames: [Int32: String] = [0: "マンデルブロ集合", 16: "フローフィールド", 17: "流体", 18: "ボロノイ図"]
+let patternNames: [Int32: String] = [
+  0: "マンデルブロ集合", 4: "ニュートン・フラクタル",
+]
 struct Recipe: Codable {
   var kind: Int32
   var seed, score: Float
@@ -35,9 +37,7 @@ struct Recipe: Codable {
 final class Landscape {
   var recipe: Recipe
   let journey: Journey?
-  private var world: OpaquePointer?
   private var image: MTLTexture?
-  private var carry: Float = 0
   var age: Float = 0
   func style(_ auto: Bool) -> V { V(Float(recipe.kind), age, recipe.seed, auto ? 1 : 0) }
   init(_ r: Recipe) {
@@ -50,44 +50,20 @@ final class Landscape {
         center: j.center, orbit: j.orbit, phase: r.seed * 6.28, period: j.period, steps: j.steps)
     } else {
       journey = nil
-      world = worldCreate(r.kind, r.seed)
-      if let world { _ = worldStep(world, 0) }
     }
   }
-  deinit { if let world { worldFree(world) } }
   func field(
     _ gpu: GPU, _ cmd: MTLCommandBuffer, _ width: Int, _ height: Int, _ dt: Float,
     export: Bool = false
   ) -> MTLTexture {
     age += dt
-    if let world {
-      let n = Int(worldSize(recipe.kind))
-      carry += dt
-      if image == nil || carry >= 0.05 {
-        if image == nil {
-          let d = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .r8Unorm, width: n, height: n, mipmapped: false)
-          d.storageMode = .shared
-          d.usage = .shaderRead
-          image = gpu.device.makeTexture(descriptor: d)!
-        }
-        image!.replace(
-          region: MTLRegionMake2D(0, 0, n, n), mipmapLevel: 0, withBytes: worldStep(world, carry),
-          bytesPerRow: n)
-        carry = 0
-      }
-      return image!
-    }
-    // Flow lines are evaluated at the final pixel centers in the fragment pass.
-    if recipe.kind == 16 {
-      if image == nil { image = gpu.texture(1, 1) }
-      return image!
-    }
     let cap: Double = 2_600_000
     let factor = export ? 1 : min(1, sqrt(cap / Double(width * height)))
     let w = max(1, Int(Double(width) * factor))
     let h = max(1, Int(Double(height) * factor))
-    if image?.width != w || image?.height != h { image = gpu.texture(w, h) }
+    if image?.width != w || image?.height != h {
+      image = gpu.texture(w, h, basins: true)
+    }
     let e = cmd.makeComputeCommandEncoder()!
     e.setComputePipelineState(gpu.procedural)
     e.setTexture(image, index: 0)
@@ -126,7 +102,9 @@ final class Gallery {
       (try? JSONDecoder().decode([Recipe].self, from: d.data(forKey: key + name) ?? Data())) ?? []
     }
     entries = load(".history").filter { patterns.contains($0.kind) }
-    favorites = load(d.data(forKey: key + ".stars4") == nil ? ".stars" : ".stars4").filter {
+    let starKey =
+      [".stars5", ".stars4", ".stars"].first { d.data(forKey: key + $0) != nil } ?? ".stars5"
+    favorites = load(starKey).filter {
       patterns.contains($0.kind)
     }
     bans = load(".bans").filter { patterns.contains($0.kind) }
@@ -135,7 +113,7 @@ final class Gallery {
     let d = UserDefaults.standard
     d.set(Int(mask), forKey: key + ".mask")
     d.set(theme, forKey: key + ".theme")
-    for (suffix, list) in [(".history", entries), (".stars4", favorites), (".bans", bans)] {
+    for (suffix, list) in [(".history", entries), (".stars5", favorites), (".bans", bans)] {
       d.set(try? JSONEncoder().encode(Array(list.suffix(48))), forKey: key + suffix)
     }
   }

@@ -198,7 +198,8 @@ final class Desktop: NSObject, MTKViewDelegate {
         progress = min(row < b.height ? 0.2 : 1, progress + dt / duration)
       }
       gpu.draw(
-        cmd, pass, a, row < b.height ? a : b, progress, elapsed, palette, brightness: brightness,
+        cmd, pass, a, row < b.height ? a : b, progress, elapsed, palette,
+        style: V(0, elapsed, 0, gallery.theme == 0 ? 1 : 0), brightness: brightness,
         previous: previous, fade: fade)
       if progress >= 1 {
         level += 1

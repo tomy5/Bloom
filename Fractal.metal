@@ -39,11 +39,11 @@ fragment float4 color(float4 pos [[position]], texture2d<float> a [[texture(0)]]
     float2 q=uv;
     float x=a.sample(s,0.5+q*f.view.z).r, y=b.sample(s,0.5+q*f.view.w).r;
     float v=mix(x,y,f.motion.z);
-    float3 rgb=mix(f.low.xyz,f.mid.xyz,smoothstep(0.f,0.66f,v));
-    rgb=mix(rgb,f.high.xyz,smoothstep(0.54f,1.f,v));
-    if(f.style.x==16)x=streamPhase(uv*float2(f.view.y/f.view.x,1),f.style.y,f.style.z);
-    if(f.style.x==16 || f.style.x==17)
-        rgb=atmosphere(pos.xy*f.view.xy,f.style.x,x,f.style.y,f.style.z,f.mid.xyz,f.high.xyz,f.style.w);
+    float3 rgb=0;
+    if(f.style.x==0)
+        rgb=mandelColor(v,f.style.y,f.style.w,f.low.xyz,f.mid.xyz,f.high.xyz);
+    if(f.style.x==4)
+        rgb=newtonColor(a.sample(s,uv+0.5).rgb,f.style.w,f.low.xyz,f.mid.xyz,f.high.xyz);
     float noise=fract(52.982*fract(dot(pos.xy,float2(.06711056,.00583715))))-.5;
     rgb*=f.extra.x;
     float3 result=rgb*(1-0.36*dot(uv,uv))+noise/255;
@@ -55,6 +55,5 @@ kernel void sceneField(texture2d<float,access::write> image [[texture(0)]],
                        constant float4 &cfg [[buffer(0)]],uint2 id [[thread_position_in_grid]]) {
     float2 size=float2(image.get_width(),image.get_height());
     float2 p=(float2(id)+0.5-size*0.5)/size.y;
-    float x=art(p,int(cfg.x),cfg.y,cfg.z);
-    image.write(float4(isfinite(x)?saturate(x):0.f),id);
+    image.write(float4(newtonFiltered(p,cfg.y,cfg.z,1.f/size.y),1.f),id);
 }

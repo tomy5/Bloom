@@ -127,7 +127,7 @@ func galleryTest(_ gpu: GPU) {
   let width = 1280
   let height = 720
   let total = NSBitmapImageRep(
-    bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: 720, bitsPerSample: 8,
+    bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height * patterns.count, bitsPerSample: 8,
     samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
     bytesPerRow: width * 4, bitsPerPixel: 32)!
   for (i, k) in patterns.enumerated() {
@@ -156,19 +156,13 @@ func galleryTest(_ gpu: GPU) {
       try! bitmap.representation(using: .png, properties: [:])!.write(
         to: URL(fileURLWithPath: "scene-\(k).png"))
       let pixels = bitmap.bitmapData!
+      total.bitmapData!.advanced(by: i * width * height * 4).update(
+        from: pixels, count: width * height * 4)
       var lo = 255
       var hi = 0
       for y in 0..<360 {
         for x in 0..<640 {
-          let dst = 4 * ((y + i / 2 * 360) * width + x + i % 2 * 640)
           let src = 4 * (2 * y * width + 2 * x)
-          for channel in 0..<4 {
-            var sum = 0
-            for j in 0..<2 {
-              for i in 0..<2 { sum += Int(pixels[src + 4 * (j * width + i) + channel]) }
-            }
-            total.bitmapData![dst + channel] = UInt8(sum / 4)
-          }
           let v = Int(pixels[src + 1])
           lo = min(lo, v)
           hi = max(hi, v)

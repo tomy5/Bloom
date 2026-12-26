@@ -27,14 +27,6 @@ struct Profile {
   float speed = 1, light = 1, quality = 1;
   bool automatic = true, battery = true;
 };
-struct Prepared {
-  Scene recipe;
-  unique_ptr<World, decltype(&worldFree)> world;
-  Prepared(Scene s) : recipe(s), world(worldCreate(s.kind, s.seed), worldFree) {
-    if (world)
-      worldStep(world.get(), 0);
-  }
-};
 static void persist(wstring name, const void *data, DWORD bytes) {
   RegSetKeyValueW(HKEY_CURRENT_USER, settings, name.c_str(), REG_BINARY, data,
                   bytes);
@@ -49,8 +41,8 @@ struct Screen {
   wstring id;
   Profile prefs;
   unique_ptr<Renderer> renderer;
-  Prepared scene{Scene{16, 0.37f, 0, 0}};
-  future<Prepared> next;
+  Scene scene{0, 0.37f, 0, 0};
+  future<Scene> next;
   vector<Scene> history, banned, stars;
   float time = 0, age = 0, adaptive = 1;
   ULONGLONG last = 0;
@@ -81,8 +73,11 @@ struct Screen {
     };
     restore(L".history", history);
     restore(L".bans", banned);
-    restore(L".stars4", stars);
-    if(stars.empty())restore(L".stars",stars);
+    restore(L".stars5", stars);
+    if (stars.empty())
+      restore(L".stars4", stars);
+    if (stars.empty())
+      restore(L".stars", stars);
     POINT p = {rect.left, rect.top};
     ScreenToClient(host, &p);
     window =
@@ -100,7 +95,7 @@ struct Screen {
       DestroyWindow(window);
   }
   void remember(vector<Scene> &items, wstring suffix) {
-    auto s = scene.recipe;
+    auto s = scene;
     items.erase(remove_if(items.begin(), items.end(),
                           [&](Scene i) {
                             return i.kind == s.kind && i.seed == s.seed;
@@ -136,7 +131,7 @@ struct Screen {
         next.wait_for(chrono::seconds(0)) == future_status::ready) {
       auto fresh = next.get();
       if (pending == version) {
-        bool keepZoom = scene.recipe.kind == 0 && fresh.recipe.kind == 0;
+        bool keepZoom = scene.kind == 0 && fresh.kind == 0;
         scene = std::move(fresh);
         time = 0;
         if (!keepZoom)
@@ -151,16 +146,15 @@ struct Screen {
       next = async(launch::async,
                    [a = history, b = banned, mask = prefs.mask,
                     seed = unsigned(now) ^ unsigned(uintptr_t(window))] {
-                     return Prepared(discover(mask, a.data(), int(a.size()),
-                                              b.data(), int(b.size()), seed));
+                     return discover(mask, a.data(), int(a.size()), b.data(),
+                                     int(b.size()), seed);
                    });
     }
     int w = rect.right - rect.left, h = rect.bottom - rect.top;
     float scale = min({adaptive, prefs.quality, eco ? 0.56f : 1.f,
                        sqrtf(2600000.f / (float(w) * h))});
-    renderer->draw(max(1, int(w * scale)), max(1, int(h * scale)), scene.recipe,
-                   age, dt * prefs.speed, scene.world.get(), changing,
-                   prefs.theme, prefs.light);
+    renderer->draw(max(1, int(w * scale)), max(1, int(h * scale)), scene, age,
+                   dt * prefs.speed, changing, prefs.theme, prefs.light);
     auto elapsed = GetTickCount64() - now;
     if (elapsed > 40)
       adaptive = max(0.45f, adaptive - 0.1f);
@@ -218,20 +212,19 @@ static void menu() {
     add(main, 4, L"自動探索", p.automatic);
     add(main, 5, L"バッテリー使用時に省電力", p.battery);
     add(main, 6,
-        title(s->scene.recipe.kind) + L" · " +
-            to_wstring(s->scene.recipe.seed) + L" を保存");
+        title(s->scene.kind) + L" · " + to_wstring(s->scene.seed) + L" を保存");
     add(main, 7, L"現在の風景を除外");
     auto stars = sub(L"お気に入り");
     for (unsigned i = 0; i < s->stars.size(); i++)
       add(stars, 200 + i,
           title(s->stars[i].kind) + L" · " + to_wstring(s->stars[i].seed));
     auto types = sub(L"風景");
-    add(types, 10, L"4種類を巡る", p.mask == BLOOM_MASK);
-    const wchar_t *names4[] = {L"マンデルブロ集合", L"フローフィールド",
-                               L"流体", L"ボロノイ図"};
+    add(types, 10, L"2種類を巡る", p.mask == BLOOM_MASK);
+    const wchar_t *patternLabels[] = {L"マンデルブロ集合",
+                                      L"ニュートン・フラクタル"};
     int ix = 0;
-    for (int k : {0, 16, 17, 18})
-      add(types, 100 + k, names4[ix++], p.mask == (1u << k));
+    for (int k : {0, 4})
+      add(types, 100 + k, patternLabels[ix++], p.mask == (1u << k));
     auto colors = sub(L"色彩");
     const wchar_t *names[] = {L"自動",   L"星雲",         L"苔と翡翠", L"琥珀",
                               L"紫水晶", L"モノクローム", L"白金"};
@@ -276,13 +269,13 @@ static void menu() {
       return;
     try {
       if (id == 40)
-        Capture(r).preview(title(s->scene.recipe.kind) + L"   seed " +
-                           to_wstring(s->scene.recipe.seed) + L"   " +
+        Capture(r).preview(title(s->scene.kind) + L"   seed " +
+                           to_wstring(s->scene.seed) + L"   " +
                            to_wstring(s->age) + L"s");
       else {
         float factor = 3840.f / max(r.width, r.height);
-        r.draw(int(r.width * factor), int(r.height * factor), s->scene.recipe,
-               s->age, 0, s->scene.world.get(), false, p.theme, p.light);
+        r.draw(int(r.width * factor), int(r.height * factor), s->scene, s->age,
+               0, false, p.theme, p.light);
         Capture(r).save(control);
       }
     } catch (const exception &e) {
@@ -306,7 +299,7 @@ static void menu() {
   if (id == 5)
     p.battery = !p.battery;
   if (id == 6)
-    s->remember(s->stars, L".stars4");
+    s->remember(s->stars, L".stars5");
   if (id == 7) {
     s->remember(s->banned, L".bans");
     s->version++;
@@ -330,8 +323,7 @@ static void menu() {
     p.interval = p.interval == 60 ? 300 : 60;
   if (id >= 200 && id < 248 && !s->next.valid()) {
     s->pending = ++s->version;
-    s->next =
-        async(launch::async, [r = s->stars[id - 200]] { return Prepared(r); });
+    s->next = async(launch::async, [r = s->stars[id - 200]] { return r; });
   }
   if (id >= 300 && id < 300 + int(screens.size()))
     selected = id - 300;
