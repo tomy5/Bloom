@@ -1,5 +1,6 @@
 #include <metal_stdlib>
 using namespace metal;
+// FIELDS
 float2 mul(float2 a,float2 b) {
     return float2(a.x*b.x-a.y*b.y,a.x*b.y+a.y*b.x);
 }
@@ -30,15 +31,30 @@ kernel void field(texture2d<float,access::write> out [[texture(0)]],
 vertex float4 triangle(uint i [[vertex_id]]) {
     return float4(i==1?3.f:-1.f,i==2?3.f:-1.f,0,1);
 }
-struct Frame { float4 view, motion, low, mid, high; };
+struct Frame { float4 view, motion, low, mid, high, extra; };
 fragment float4 color(float4 pos [[position]], texture2d<float> a [[texture(0)]],
-                      texture2d<float> b [[texture(1)]],constant Frame &f [[buffer(0)]]) {
+                      texture2d<float> b [[texture(1)]],texture2d<float> previous [[texture(2)]],constant Frame &f [[buffer(0)]]) {
     constexpr sampler s(coord::normalized,filter::linear,address::clamp_to_edge);
     float2 uv=pos.xy*f.view.xy-0.5+f.motion.xy;
-    float x=a.sample(s,0.5+uv*f.view.z).r, y=b.sample(s,0.5+uv*f.view.w).r;
+    float2 q=uv;
+    if(f.extra.z!=0)q*=float2(abs(f.extra.z),f.extra.w);
+    if(f.extra.z<0)q=fract(q+0.5)-0.5;
+    float x=a.sample(s,0.5+q*f.view.z).r, y=b.sample(s,0.5+q*f.view.w).r;
+    if(f.extra.z>0) {x*=1-smoothstep(0.45f,0.5f,max(abs(q.x),abs(q.y)));}
     float v=mix(x,y,f.motion.z);
     float3 rgb=mix(f.low.xyz,f.mid.xyz,smoothstep(0.f,0.66f,v));
     rgb=mix(rgb,f.high.xyz,smoothstep(0.54f,1.f,v));
     float noise=fract(52.982*fract(dot(pos.xy,float2(.06711056,.00583715))))-.5;
-    return float4(rgb*(1-0.36*dot(uv,uv))+noise/255,1);
+    rgb*=f.extra.x;
+    float3 result=rgb*(1-0.36*dot(uv,uv))+noise/255;
+    if(f.extra.y<1)result=mix(previous.sample(s,pos.xy*f.view.xy).rgb,result,smoothstep(0.f,1.f,f.extra.y));
+    return float4(result,1);
+}
+
+kernel void sceneField(texture2d<float,access::write> image [[texture(0)]],
+                       constant float4 &cfg [[buffer(0)]],uint2 id [[thread_position_in_grid]]) {
+    float2 size=float2(image.get_width(),image.get_height());
+    float2 p=(float2(id)+0.5-size*0.5)/size.y;
+    float x=art(p,int(cfg.x),cfg.y,cfg.z);
+    image.write(float4(isfinite(x)?saturate(x):0.f),id);
 }

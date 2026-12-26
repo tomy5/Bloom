@@ -1,0 +1,28 @@
+name: Desktop builds
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p build
+          clang++ -std=c++17 -O3 Core/Core.cpp Tests/Core.cpp -o build/test
+          build/test
+          ./package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macOS-arm64
+          path: build/Bloom-arm64.dmg
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: ./Windows/build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-x64
+          path: build/Bloom-Windows-x64.zip

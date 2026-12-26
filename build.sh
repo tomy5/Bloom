@@ -1,9 +1,10 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-app=build/Mandelbrot.app
+app=build/Bloom.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-swiftc -O -target arm64-apple-macosx13.0 -module-cache-path "$PWD/build/modules" Sources/*.swift -o "$app/Contents/MacOS/Mandelbrot"
-cp Fractal.metal "$app/Contents/Resources/"
+clang++ -std=c++17 -O3 -target arm64-apple-macosx13.0 -c Core/Core.cpp -o build/core.o
+swiftc -O -import-objc-header Core/Core.h build/core.o -lc++ -target arm64-apple-macosx13.0 -module-cache-path "$PWD/build/modules" Sources/*.swift -o "$app/Contents/MacOS/Bloom"
+cp Core/Fields.inc Fractal.metal "$app/Contents/Resources/"
 cp Info.plist "$app/Contents/"
 codesign --force --sign - "$app"
