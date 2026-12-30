@@ -89,8 +89,75 @@ float3 newtonColor(float3 w, float natural, float3 low, float3 mid,
 }
 #endif
 
+// Keep the image plane fixed. Move c near the main cardioid or the period-2
+// bulb.
+float2 juliaParameter(float t, float seed) {
+  float phase = 6.2831853f * seed;
+  float u = phase + t * .018f, v = phase * 3.f + t * .013f;
+  if (seed < .5f) {
+    float theta = 2.40f + .10f * sin(u) + .045f * cos(v);
+    float2 m = (.971f + .028f * sin(v)) * float2(cos(theta), sin(theta));
+    return .5f * m - .25f * newtonMul(m, m);
+  }
+  float theta = .45f + .18f * sin(u) + .06f * sin(v);
+  return float2(-1.f, 0.f) +
+         (.246f + .0045f * sin(v)) * float2(cos(theta), sin(theta));
+}
+
+float juliaValue(float2 z, float2 c) {
+  float nearest = dot(z, z);
+  for (int i = 0; i < 128; i++) {
+    z = newtonMul(z, z) + c;
+    float r = dot(z, z);
+    nearest = min(nearest, r);
+    if (r > 64.f) {
+      float n = max(0.f, float(i) + 2.f - log2(.5f * log(r)));
+      float x = log(1.f + n);
+      float glow =
+          (1.f - exp(-.112f * n)) * (.73f + .27f * cos(5.3f * x + .7f));
+      float fade = min(1.f, max(0.f, (128.f - n) / 18.f));
+      return glow * fade + .26f * exp(-12.f * nearest) * (1.f - fade);
+    }
+  }
+  return .26f * exp(-12.f * nearest);
+}
+
+#ifndef BLOOM_CPU
+float juliaFiltered(float2 p, float ratio, float pixel, float t, float seed) {
+  float2 z = ratio < 1.f ? float2(p.y - .085f, -p.x) * 4.18f : p * 2.15f;
+  float2 c = juliaParameter(t, seed);
+  float l = juliaValue(z, c);
+  if (l < .32f)
+    return l;
+  float2 d = float2(.31f, .15f) * pixel * (ratio < 1.f ? 4.18f : 2.15f);
+  float2 e = float2(-d.y, d.x);
+  return (l + juliaValue(z + d, c) + juliaValue(z - d, c) +
+          juliaValue(z + e, c) + juliaValue(z - e, c)) *
+         .2f;
+}
+
+float3 juliaColor(float l, float t, float seed, float natural, float3 low,
+                  float3 mid, float3 high) {
+  if (natural < .5f) {
+    float3 base = low + (mid - low) * smoothstep(0.f, .47f, l);
+    return base + (high - base) * smoothstep(.4f, .92f, l);
+  }
+  float a = .5f + .5f * sin(.024f * t + 6.2831853f * seed);
+  float3 dusk = float3(.155f, .095f, .365f) + a * float3(-.09f, .09f, .04f);
+  float3 sea = float3(.12f, .79f, .80f) + a * float3(.54f, -.4f, .08f);
+  float3 rgb = float3(.009f, .018f, .063f);
+  rgb += (dusk - rgb) * smoothstep(.035f, .28f, l);
+  rgb += (sea - rgb) * smoothstep(.21f, .47f, l);
+  rgb += (float3(1.f, .46f, .39f) - rgb) * smoothstep(.51f, .72f, l);
+  rgb += (float3(1.f, .86f, .57f) - rgb) * smoothstep(.68f, .85f, l);
+  return rgb + (float3(.99f, .99f, .94f) - rgb) * smoothstep(.8f, 1.f, l);
+}
+#endif
+
 float art(float2 p, int k, float t, float seed) {
 #ifdef BLOOM_CPU
+  if (k == 1)
+    return juliaValue(p * 2.15f, juliaParameter(t, seed));
   if (k == 4) {
     float3 w = newtonField(p, t, seed);
     return w.x + 0.68f * w.y + 0.43f * w.z;

@@ -37,6 +37,10 @@ float4 ps(float4 position:SV_Position):SV_Target {
         float v=journey(p*float2(ratio,1),bounds.w,options.x);
         rgb=mandelColor(v,bounds.w,options.w,lowColor.xyz,midColor.xyz,highColor.xyz);
     }
+    if(bounds.z==1){
+        float l=juliaFiltered(p*float2(ratio,1),ratio,bounds.y,bounds.w,options.x);
+        rgb=juliaColor(l,bounds.w,options.x,options.w,lowColor.xyz,midColor.xyz,highColor.xyz);
+    }
     if(bounds.z==4)
         rgb=newtonColor(newtonFiltered(p*float2(ratio,1),bounds.w,options.x,bounds.y),options.w,lowColor.xyz,midColor.xyz,highColor.xyz);
     rgb*=options.z*(1-0.36*dot(p,p));

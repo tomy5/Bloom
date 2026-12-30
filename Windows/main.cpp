@@ -219,11 +219,11 @@ static void menu() {
       add(stars, 200 + i,
           title(s->stars[i].kind) + L" · " + to_wstring(s->stars[i].seed));
     auto types = sub(L"風景");
-    add(types, 10, L"2種類を巡る", p.mask == BLOOM_MASK);
-    const wchar_t *patternLabels[] = {L"マンデルブロ集合",
-                                      L"ニュートン・フラクタル"};
+    add(types, 10, L"3種類を巡る", p.mask == BLOOM_MASK);
+    const wchar_t *patternLabels[] = {
+        L"マンデルブロ集合", L"ニュートン・フラクタル", L"ジュリア集合"};
     int ix = 0;
-    for (int k : {0, 4})
+    for (int k : {0, 4, 1})
       add(types, 100 + k, patternLabels[ix++], p.mask == (1u << k));
     auto colors = sub(L"色彩");
     const wchar_t *names[] = {L"自動",   L"星雲",         L"苔と翡翠", L"琥珀",

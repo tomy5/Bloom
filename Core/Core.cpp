@@ -25,6 +25,8 @@ const char *sceneName(int k) {
   switch (k) {
   case 0:
     return "Mandelbrot";
+  case 1:
+    return "Julia";
   case 4:
     return "Newton";
   default:

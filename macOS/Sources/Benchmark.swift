@@ -170,6 +170,33 @@ func galleryTest(_ gpu: GPU) {
       }
       print(i, scene.recipe.name, lo, hi, String(format: "%.2f ms", cost))
       precondition(hi - lo > 15)
+      if k == 1 {
+        let j = Landscape(Recipe(Scene(kind: 1, seed: 0.7366667, score: 0, hash: 0)))
+        var previous: [UInt8] = []
+        for time: Float in [0, 1.0 / 24, 30] {
+          j.age = time
+          let cmd = gpu.queue.makeCommandBuffer()!
+          let tex = j.field(gpu, cmd, width, height, 0)
+          gpu.draw(
+            cmd, gpu.pass(out), tex, tex, 0, time, Palette.all[0], flat: true, style: j.style(true))
+          cmd.commit()
+          cmd.waitUntilCompleted()
+          precondition(cmd.status == .completed)
+          let bmp = gpu.bitmap(out)
+          let data = bmp.bitmapData!
+          let samples = stride(from: 1, to: width * height * 4, by: 64).map { data[$0] }
+          if previous.isEmpty {
+            previous = samples
+          } else {
+            let diff = zip(previous, samples).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
+            let mean = Float(diff) / Float(samples.count)
+            print("Julia", time, "mean green difference", mean)
+            precondition(time < 1 ? mean < 3 : mean > 1)
+          }
+          try! bmp.representation(using: .png, properties: [:])!.write(
+            to: URL(fileURLWithPath: "julia-\(time).png"))
+        }
+      }
     }
   }
   try! total.representation(using: .png, properties: [:])!.write(

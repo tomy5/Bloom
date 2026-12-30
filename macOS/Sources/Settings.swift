@@ -153,7 +153,7 @@ final class Settings: NSObject, NSMenuDelegate {
       g.bans = []
       g.invalidate()
       g.save()
-    case 100, 120, 124:
+    case 100, 120, 121, 124:
       g.mask = row.tag == 100 ? allPatterns : 1 << (row.tag - 120)
       paused = false
       if g.mask != 1 << d.recipe.kind { d.change() } else { d.requested = false }

@@ -23,10 +23,14 @@ final class App: NSObject, NSApplicationDelegate {
     settings = Settings()
     settings.screens = { [weak self] in self?.desktops ?? [] }
     rebuild()
-    if CommandLine.arguments.contains("--newton") {
+    let julia = CommandLine.arguments.contains("--julia")
+    if julia || CommandLine.arguments.contains("--newton") {
       for d in desktops {
         d.change(
-          to: Recipe(Scene(kind: 4, seed: Float.random(in: 0..<1), score: 0, hash: 0))
+          to: Recipe(
+            Scene(
+              kind: julia ? 1 : 4, seed: julia ? 0.7366667 : Float.random(in: 0..<1), score: 0,
+              hash: 0))
         )
       }
     }

@@ -1,9 +1,9 @@
 import MetalKit
 
-let patterns: [Int32] = [0, 4]
+let patterns: [Int32] = [0, 4, 1]
 let allPatterns = UInt32(BLOOM_MASK)
 let patternNames: [Int32: String] = [
-  0: "マンデルブロ集合", 4: "ニュートン・フラクタル",
+  0: "マンデルブロ集合", 4: "ニュートン・フラクタル", 1: "ジュリア集合",
 ]
 struct Recipe: Codable {
   var kind: Int32
@@ -62,7 +62,7 @@ final class Landscape {
     let w = max(1, Int(Double(width) * factor))
     let h = max(1, Int(Double(height) * factor))
     if image?.width != w || image?.height != h {
-      image = gpu.texture(w, h, basins: true)
+      image = gpu.texture(w, h, basins: recipe.kind == 4)
     }
     let e = cmd.makeComputeCommandEncoder()!
     e.setComputePipelineState(gpu.procedural)

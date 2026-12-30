@@ -42,6 +42,8 @@ fragment float4 color(float4 pos [[position]], texture2d<float> a [[texture(0)]]
     float3 rgb=0;
     if(f.style.x==0)
         rgb=mandelColor(v,f.style.y,f.style.w,f.low.xyz,f.mid.xyz,f.high.xyz);
+    if(f.style.x==1)
+        rgb=juliaColor(x,f.style.y,f.style.z,f.style.w,f.low.xyz,f.mid.xyz,f.high.xyz);
     if(f.style.x==4)
         rgb=newtonColor(a.sample(s,uv+0.5).rgb,f.style.w,f.low.xyz,f.mid.xyz,f.high.xyz);
     float noise=fract(52.982*fract(dot(pos.xy,float2(.06711056,.00583715))))-.5;
@@ -55,5 +57,9 @@ kernel void sceneField(texture2d<float,access::write> image [[texture(0)]],
                        constant float4 &cfg [[buffer(0)]],uint2 id [[thread_position_in_grid]]) {
     float2 size=float2(image.get_width(),image.get_height());
     float2 p=(float2(id)+0.5-size*0.5)/size.y;
+    if(cfg.x==1){
+        image.write(float4(juliaFiltered(p,size.x/size.y,1.f/size.y,cfg.y,cfg.z)),id);
+        return;
+    }
     image.write(float4(newtonFiltered(p,cfg.y,cfg.z,1.f/size.y),1.f),id);
 }

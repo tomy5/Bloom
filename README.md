@@ -13,14 +13,18 @@
 Each time you return to your desktop, the landscape has moved a little further. Bloom performs repeated calculations with complex numbers to render fractals in real time behind your desktop icons. It uses neither prerecorded footage nor an internet connection. Quit the app to return to your usual wallpaper.
 
 <a id="gallery"></a>
-## Two landscapes
+## Three landscapes
 
 | Mandelbrot set | Newton fractal |
 | :--- | :--- |
 | [![Delicate blue and gold branches floating against a deep indigo background](docs/screenshots/mandelbrot.png)](docs/screenshots/mandelbrot.png) | [![Fine rings at the boundaries of teal, purple, and amber regions](docs/screenshots/newton.png)](docs/screenshots/newton.png) |
 | Find an intricate boundary and slowly zoom in around a fixed point. Ever smaller branches appear at the tips. | Three roots move slowly, and each region is colored according to the root it converges to. Small rings emerge along the color boundaries and change shape. |
 
-Both still images were captured directly from Bloom's Metal renderer. Click either image to view it at its original size.
+### Julia set
+
+[![Teal and gold spirals facing each other in a Julia set](docs/screenshots/julia.png)](docs/screenshots/julia.png)
+
+The framing stays fixed while the spirals twist and the branches change shape. With automatic coloring, the light shifts from teal to lavender, with coral and gold emerging inside the spirals. On Mac, adjust the animation under **Color, motion, and power saving** (「色彩・動き・省電力」) → **Motion speed** (「動きの速度」).
 
 **[Open the 4K Newton fractal wallpaper](docs/wallpapers/Bloom-Newton-4K.png)** (3840 × 2160 · PNG · approximately 5 MB)
 
@@ -38,7 +42,7 @@ cd Bloom
 open build/Bloom.app
 ```
 
-A spiral icon appears in the menu bar. Bloom does not occupy a permanent spot in the Dock. To start with the Newton fractal instead, replace the last line with `open build/Bloom.app --args --newton`.
+A spiral icon appears in the menu bar. Bloom does not occupy a permanent spot in the Dock. To start with the Julia set, replace the last line with `open build/Bloom.app --args --julia`. Use `--newton` instead to start with the Newton fractal.
 
 Rendering has been verified on an Apple M3 with two displays. Local builds are ad hoc signed and have not been notarized.
 
@@ -65,7 +69,7 @@ First select a display from the menu. Each display can have a different landscap
 
 | What you want to do | How to do it on Mac |
 | --- | --- |
-| Alternate between the two landscapes | Select **Cycle through both patterns** (「2種類を巡る」) and **Automatic exploration** (「自動探索」). The default interval is five minutes. |
+| Cycle through the three landscapes | Select **Cycle through all three patterns** (「3種類を巡る」) and **Automatic exploration** (「自動探索」). The default interval is five minutes. |
 | Zoom deeper into the same location | Select **Mandelbrot set** (「マンデルブロ集合」). To move to a different boundary, select **Next landscape** (「次の風景へ」). |
 | Change the colors or speed | Under **Color, motion, and power saving** (「色彩・動き・省電力」), choose automatic coloring or one of six fixed themes, and adjust zoom speed and brightness. |
 | Keep the current landscape | Select **Save high-resolution PNG…** (「高解像度PNGを保存…」) to save a still image with a long edge of approximately 3,840 pixels. **Favorites** (「お気に入り」) records the initial conditions of the calculation. |

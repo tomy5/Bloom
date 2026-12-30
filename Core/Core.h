@@ -4,7 +4,7 @@
 extern "C" {
 #endif
 // Keep the original IDs so older favorites never change formula.
-#define BLOOM_MASK 0x11u
+#define BLOOM_MASK 0x13u
 int sceneAvailable(int kind);
 typedef struct {
   int kind;
