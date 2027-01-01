@@ -36,7 +36,7 @@
 Xcode Command Line Tools を用意して、ターミナルで次を実行します。
 
 ```sh
-git clone https://github.com/unhurriedhelix129/Bloom.git
+git clone https://github.com/tomiz129/Bloom.git
 cd Bloom
 ./macOS/build.sh
 open build/Bloom.app
@@ -52,7 +52,7 @@ Apple M3 の2画面環境で描画を確認しています。ローカルビル�
 Direct3D 11 の機能レベル 11.0 以上が必要です。Visual Studio Build Tools の C++ 環境、Windows SDK、LLVM Clang、Git を用意し、Developer PowerShell で実行します。
 
 ```powershell
-git clone https://github.com/unhurriedhelix129/Bloom.git
+git clone https://github.com/tomiz129/Bloom.git
 Set-Location Bloom
 ./Windows/build.ps1
 ./build/windows/Bloom.exe

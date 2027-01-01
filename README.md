@@ -36,7 +36,7 @@ The framing stays fixed while the spirals twist and the branches change shape. W
 Install the Xcode Command Line Tools, then run the following in Terminal:
 
 ```sh
-git clone https://github.com/unhurriedhelix129/Bloom.git
+git clone https://github.com/tomiz129/Bloom.git
 cd Bloom
 ./macOS/build.sh
 open build/Bloom.app
@@ -52,7 +52,7 @@ Rendering has been verified on an Apple M3 with two displays. Local builds are a
 Direct3D 11 with feature level 11.0 or later is required. Install the C++ tools in Visual Studio Build Tools, the Windows SDK, LLVM Clang, and Git, then run the following in Developer PowerShell:
 
 ```powershell
-git clone https://github.com/unhurriedhelix129/Bloom.git
+git clone https://github.com/tomiz129/Bloom.git
 Set-Location Bloom
 ./Windows/build.ps1
 ./build/windows/Bloom.exe
